@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kalypso Hearth — Kitchen Management System</title>
+  <style>
+    :root {
+      --navy: #16324f;
+      --olive: #4f6d52;
+      --bg: #f6f4ef;
+      --card: #ffffff;
+      --text: #1f2428;
+      --muted: #5d6770;
+      --warn: #b42318;
+      --warn-bg: #fef3f2;
+      --ok: #067647;
+      --ok-bg: #ecfdf3;
+      --border: #dde2e6;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    header { background: var(--navy); color: #fff; padding: 18px 24px; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { margin: 0; font-size: 20px; }
+    .brand p { margin: 2px 0 0; font-size: 13px; opacity: 0.85; max-width: 680px; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 24px; background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+    button { cursor: pointer; border: 1px solid var(--border); background: #fff; color: var(--text); padding: 8px 14px; border-radius: 8px; font-weight: 600; }
+    button.active, button.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+    button.olive { background: var(--olive); color: #fff; border-color: var(--olive); }
+    button.danger { background: var(--warn); color: #fff; border-color: var(--warn); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    main { max-width: 1200px; margin: 20px auto; padding: 0 20px 60px; }
+    .banner { padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; display: none; font-weight: 600; }
+    .banner.err { display: block; background: var(--warn-bg); color: var(--warn); border: 1px solid #fecdca; }
+    .banner.ok { display: block; background: var(--ok-bg); color: var(--ok); border: 1px solid #abefc6; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+    .card img { width: 100%; height: 165px; object-fit: cover; background: #e5e7eb; }
+    .card-body { padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .meta { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+    .recipe { font-size: 12px; color: var(--muted); border-top: 1px dashed var(--border); padding-top: 8px; }
+    .tab { display: none; }
+    .tab.active { display: block; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; font-size: 14px; }
+    th { background: #f0f3f5; }
+    .low { background: var(--warn-bg); color: var(--warn); font-weight: 700; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    input, select { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #eef2f6; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .kpi { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .kpi .num { font-size: 28px; font-weight: 800; color: var(--navy); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true">
+        <circle cx="21" cy="21" r="20" fill="#4f6d52"/>
+        <path d="M16 11h10l-2 6c4 3 5 9 2 14H16c-3-5-2-11 2-14l-2-6z" fill="#fff"/>
+      </svg>
+      <div>
+        <h1>Kalypso Hearth</h1>
+        <p id="restaurant-desc">Kalypso Hearth is a modern Greek kitchen focused on coastal flavors, wood-fired meats, slow-simmered stews, and crisp Aegean mezze. Every dish is prepared to order from fresh herbs, olive oil, brined cheeses, and pantry staples, with transparent portion recipes that guide kitchen prep from ticket to pass.</p>
+      </div>
+    </div>
+    <button id="seed-btn" class="olive">Seed 20 Greek Dishes & Stock</button>
+  </header>
+
+  <nav>
+    <button class="tab-btn active" data-tab="menu">Menu (20)</button>
+    <button class="tab-btn" data-tab="order">New Order</button>
+    <button class="tab-btn" data-tab="kitchen">Kitchen</button>
+    <button class="tab-btn" data-tab="stock">Stock</button>
+    <button class="tab-btn" data-tab="report">Report</button>
+  </nav>
+
+  <main>
+    <div id="banner" class="banner"></div>
+
+    <section id="menu" class="tab active">
+      <div id="menu-grid" class="grid"></div>
+    </section>
+
+    <section id="order" class="tab">
+      <div class="card" style="padding:16px; margin-bottom:16px;">
+        <h3>Create Order</h3>
+        <div class="row">
+          <select id="order-dish"></select>
+          <input id="order-qty" type="number" min="1" value="1" style="width:90px;" />
+          <button id="add-item-btn" class="primary">Add Item</button>
+        </div>
+        <table>
+          <thead><tr><th>Dish</th><th>Qty</th><th>Price</th><th></th></tr></thead>
+          <tbody id="order-draft"></tbody>
+        </table>
+        <div class="row" style="margin-top:14px; justify-content:space-between;">
+          <strong>Total: €<span id="order-total">0.00</span></strong>
+          <button id="submit-order-btn" class="olive">Send Order to Kitchen</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="kitchen" class="tab">
+      <div id="kitchen-list" class="grid"></div>
+    </section>
+
+    <section id="stock" class="tab">
+      <div id="stock-alerts" class="banner err" style="display:none;"></div>
+      <div class="card" style="padding:14px; margin-bottom:14px;">
+        <h3>Add Delivery</h3>
+        <div class="row">
+          <select id="delivery-ingredient"></select>
+          <input id="delivery-qty" type="number" min="0.1" step="0.1" placeholder="Amount" style="width:120px;" />
+          <button id="delivery-btn" class="olive">Receive Stock</button>
+          <select id="storage-filter" style="margin-left:auto;">
+            <option value="all">All areas</option>
+            <option value="dry storage">dry storage</option>
+            <option value="refrigerator">refrigerator</option>
+            <option value="freezer">freezer</option>
+          </select>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Ingredient</th><th>Qty</th><th>Unit</th><th>Min</th><th>Area</th><th>Status</th></tr></thead>
+        <tbody id="stock-table"></tbody>
+      </table>
+    </section>
+
+    <section id="report" class="tab">
+      <div class="kpis">
+        <div class="kpi"><div>Completed Orders</div><div id="kpi-completed" class="num">0</div></div>
+        <div class="kpi"><div>Low-Stock Ingredients</div><div id="kpi-low" class="num">0</div></div>
+      </div>
+      <div class="grid">
+        <div class="card" style="padding:16px;"><h3>Most Prepared Dishes</h3><ul id="top-dishes"></ul></div>
+        <div class="card" style="padding:16px;"><h3>Low-Stock Items</h3><ul id="low-stock-list"></ul></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, doc, setDoc, addDoc, updateDoc,
+      onSnapshot, runTransaction, serverTimestamp, query, orderBy
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // REPLACE WITH YOUR FIREBASE CONFIG
+   const firebaseConfig = {
+  apiKey: "AIzaSyBshESH_zzHrj1-AeUD2Nnn4J5ahaHcfhw",
+  authDomain: "kalypso-githubusername.firebaseapp.com",
+  projectId: "kalypso-githubusername",
+  storageBucket: "kalypso-githubusername.firebasestorage.app",
+  messagingSenderId: "225333646669",
+  appId: "1:225333646669:web:ad1073cd7199572d5e5304",
+  measurementId: "G-4XP2CXSP0M"
+};
+
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const SEED_MENU = [
+      { id: "octopus", name: "Lemon Herb Grilled Octopus", category: "Seafood", price: 18.5, prepTime: 16, photoPath: "images/octopus.jpg", description: "Tender coastal tentacles seared over live embers and finished with bright citrus and wild mountain herb oil.", recipe: [{ ingredient: "Octopus", amount: 220 }, { ingredient: "Olive Oil", amount: 25 }, { ingredient: "Lemon Juice", amount: 30 }, { ingredient: "Oregano", amount: 3 }, { ingredient: "Garlic", amount: 8 }] },
+      { id: "pita", name: "Charred Kalamata Pita Plate", category: "Mezze", price: 7.5, prepTime: 6, photoPath: "images/pita.jpg", description: "Warm blistered flatbreads brushed with golden oil, flaky sea salt, and crushed oregano for table sharing.", recipe: [{ ingredient: "Pita Bread", amount: 2 }, { ingredient: "Olive Oil", amount: 20 }, { ingredient: "Sea Salt", amount: 2 }, { ingredient: "Oregano", amount: 2 }] },
+      { id: "tirokafteri", name: "Whipped Feta & Chili Dip", category: "Mezze", price: 8.0, prepTime: 5, photoPath: "images/tirokafteri.jpg", description: "Creamy brined sheep cheese blended with thick yogurt and warm pepper flakes for a lively opening bite.", recipe: [{ ingredient: "Feta Cheese", amount: 110 }, { ingredient: "Greek Yogurt", amount: 40 }, { ingredient: "Olive Oil", amount: 15 }, { ingredient: "Chili Flakes", amount: 2 }] },
+      { id: "tzatziki", name: "Tzatziki Cucumber Bowl", category: "Mezze", price: 7.0, prepTime: 5, photoPath: "images/tzatziki.jpg", description: "Strained yogurt folded with crisp grated cucumber, mellow garlic, and chopped dill.", recipe: [{ ingredient: "Greek Yogurt", amount: 140 }, { ingredient: "Cucumber", amount: 90 }, { ingredient: "Garlic", amount: 6 }, { ingredient: "Dill", amount: 4 }, { ingredient: "Olive Oil", amount: 10 }] },
+      { id: "melitzano", name: "Baked Eggplant Melitzanosalata", category: "Mezze", price: 8.5, prepTime: 12, photoPath: "images/melitzano.jpg", description: "Smoky roasted aubergine mashed with lemon, garlic, and parsley into a velvety spread.", recipe: [{ ingredient: "Eggplant", amount: 240 }, { ingredient: "Garlic", amount: 6 }, { ingredient: "Lemon Juice", amount: 15 }, { ingredient: "Olive Oil", amount: 20 }, { ingredient: "Parsley", amount: 4 }] },
+      { id: "kolokithokeftedes", name: "Crispy Zucchini Fritters", category: "Starters", price: 9.5, prepTime: 10, photoPath: "images/kolokithokeftedes.jpg", description: "Golden grated courgette patties bound with feta, mint, and light batter for a crisp crunch.", recipe: [{ ingredient: "Zucchini", amount: 200 }, { ingredient: "Feta Cheese", amount: 50 }, { ingredient: "Flour", amount: 35 }, { ingredient: "Egg", amount: 1 }, { ingredient: "Mint", amount: 4 }] },
+      { id: "spanakopita", name: "Spanakopita Triangle", category: "Starters", price: 9.0, prepTime: 14, photoPath: "images/spanakopita.jpg", description: "Flaky buttered pastry parcel stuffed with wilted greens, salty cheese, and sweet onion.", recipe: [{ ingredient: "Phyllo Dough", amount: 90 }, { ingredient: "Spinach", amount: 160 }, { ingredient: "Feta Cheese", amount: 70 }, { ingredient: "Onion", amount: 40 }, { ingredient: "Butter", amount: 20 }] },
+      { id: "saganaki", name: "Saganaki Pan Cheese", category: "Starters", price: 10.5, prepTime: 7, photoPath: "images/saganaki.jpg", description: "Pan-fried firm cheese with a caramelized crust, served sizzling with a squeeze of fresh lemon.", recipe: [{ ingredient: "Graviera Cheese", amount: 130 }, { ingredient: "Flour", amount: 20 }, { ingredient: "Lemon Juice", amount: 15 }, { ingredient: "Butter", amount: 12 }] },
+      { id: "horiatiki", name: "Village Horiatiki Salad", category: "Salads", price: 11.0, prepTime: 7, photoPath: "images/horiatiki.jpg", description: "Chunky ripe tomatoes, cucumber, red onion, dark olives, and a thick slab of feta without lettuce.", recipe: [{ ingredient: "Tomato", amount: 160 }, { ingredient: "Cucumber", amount: 100 }, { ingredient: "Red Onion", amount: 35 }, { ingredient: "Kalamata Olives", amount: 45 }, { ingredient: "Feta Cheese", amount: 80 }] },
+      { id: "dakos", name: "Dakos Barley Rusk Salad", category: "Salads", price: 10.0, prepTime: 8, photoPath: "images/dakos.jpg", description: "Cretan twice-baked barley biscuits softened by juicy tomatoes, soft cheese, and oregano.", recipe: [{ ingredient: "Barley Rusk", amount: 2 }, { ingredient: "Tomato", amount: 130 }, { ingredient: "Mizithra Cheese", amount: 65 }, { ingredient: "Olive Oil", amount: 20 }, { ingredient: "Oregano", amount: 2 }] },
+      { id: "avgolemono", name: "Avgolemono Lemon Chicken Soup", category: "Soups", price: 9.5, prepTime: 12, photoPath: "images/avgolemono.jpg", description: "Silky poultry broth tempered with egg and lemon over tender rice and shredded thigh meat.", recipe: [{ ingredient: "Chicken Thigh", amount: 150 }, { ingredient: "Chicken Stock", amount: 320 }, { ingredient: "Rice", amount: 35 }, { ingredient: "Egg", amount: 1 }, { ingredient: "Lemon Juice", amount: 25 }] },
+      { id: "fakes", name: "Lentil Fakes Stew", category: "Mains", price: 11.5, prepTime: 18, photoPath: "images/fakes.jpg", description: "Hearty brown lentils simmered with tomatoes, roots, and olive oil into a comforting home bowl.", recipe: [{ ingredient: "Brown Lentils", amount: 140 }, { ingredient: "Crushed Tomato", amount: 90 }, { ingredient: "Onion", amount: 50 }, { ingredient: "Carrot", amount: 45 }, { ingredient: "Olive Oil", amount: 15 }] },
+      { id: "moussaka", name: "Layered Moussaka Bake", category: "Mains", price: 16.0, prepTime: 22, photoPath: "images/moussaka.jpg", description: "Oven-baked casserole of roasted aubergine, potato, spiced beef ragu, and thick white sauce.", recipe: [{ ingredient: "Eggplant", amount: 180 }, { ingredient: "Ground Beef", amount: 150 }, { ingredient: "Potato", amount: 100 }, { ingredient: "Bechamel Sauce", amount: 110 }, { ingredient: "Kefalotyri", amount: 25 }] },
+      { id: "pastitsio", name: "Pastitsio Baked Pasta", category: "Mains", price: 15.5, prepTime: 20, photoPath: "images/pastitsio.jpg", description: "Tubular pasta baked with cinnamon-scented meat sauce and a browned creamy topping.", recipe: [{ ingredient: "Pasta Tubes", amount: 140 }, { ingredient: "Ground Beef", amount: 140 }, { ingredient: "Bechamel Sauce", amount: 100 }, { ingredient: "Tomato Sauce", amount: 70 }, { ingredient: "Cinnamon", amount: 1 }] },
+      { id: "souvlaki", name: "Souvlaki Chicken Skewers", category: "Grill", price: 14.5, prepTime: 14, photoPath: "images/souvlaki.jpg", description: "Marinated breast skewers grilled to order with warm pita, lemon juice, and oregano.", recipe: [{ ingredient: "Chicken Breast", amount: 210 }, { ingredient: "Pita Bread", amount: 1 }, { ingredient: "Lemon Juice", amount: 20 }, { ingredient: "Oregano", amount: 3 }, { ingredient: "Olive Oil", amount: 15 }] },
+      { id: "gyros", name: "Pork Gyros Plate", category: "Grill", price: 15.0, prepTime: 15, photoPath: "images/gyros.jpg", description: "Carved rotisserie-style pork tucked with flatbread, cool yogurt sauce, onion, and tomato.", recipe: [{ ingredient: "Pork Shoulder", amount: 200 }, { ingredient: "Pita Bread", amount: 2 }, { ingredient: "Tzatziki Sauce", amount: 60 }, { ingredient: "Red Onion", amount: 30 }, { ingredient: "Tomato", amount: 70 }] },
+      { id: "bifteki", name: "Bifteki Herb Meat Patties", category: "Grill", price: 15.5, prepTime: 16, photoPath: "images/bifteki.jpg", description: "Juicy beef patties stuffed with tangy feta, herbs, and onion, grilled for a smoky finish.", recipe: [{ ingredient: "Ground Beef", amount: 190 }, { ingredient: "Feta Cheese", amount: 45 }, { ingredient: "Onion", amount: 35 }, { ingredient: "Parsley", amount: 5 }, { ingredient: "Breadcrumbs", amount: 20 }] },
+      { id: "bream", name: "Baked Sea Bream Fillet", category: "Seafood", price: 19.5, prepTime: 17, photoPath: "images/bream.jpg", description: "Flaky white fish roasted with capers, dill, lemon, and virgin oil for a clean coastal plate.", recipe: [{ ingredient: "Sea Bream Fillet", amount: 230 }, { ingredient: "Lemon Juice", amount: 25 }, { ingredient: "Olive Oil", amount: 20 }, { ingredient: "Capers", amount: 12 }, { ingredient: "Dill", amount: 4 }] },
+      { id: "giouvetsi", name: "Orzo Shrimp Giouvetsi", category: "Seafood", price: 18.0, prepTime: 15, photoPath: "images/giouvetsi.jpg", description: "Sweet prawns baked with rice-shaped pasta, rich tomato sauce, garlic, and crumbled feta.", recipe: [{ ingredient: "Shrimp", amount: 180 }, { ingredient: "Orzo Pasta", amount: 120 }, { ingredient: "Crushed Tomato", amount: 140 }, { ingredient: "Garlic", amount: 8 }, { ingredient: "Feta Cheese", amount: 35 }] },
+      { id: "baklava", name: "Honey Walnut Baklava", category: "Desserts", price: 7.5, prepTime: 5, photoPath: "images/baklava.jpg", description: "Crisp nut-layered pastry soaked in aromatic blossom honey and warm spice.", recipe: [{ ingredient: "Phyllo Dough", amount: 75 }, { ingredient: "Walnuts", amount: 70 }, { ingredient: "Honey", amount: 45 }, { ingredient: "Butter", amount: 25 }, { ingredient: "Cinnamon", amount: 2 }] }
+    ];
+
+    const SEED_STOCK = [
+      ["Octopus", 2000, "g", 600, "freezer"], ["Olive Oil", 1500, "ml", 400, "dry storage"],
+      ["Lemon Juice", 1200, "ml", 300, "refrigerator"], ["Oregano", 150, "g", 40, "dry storage"],
+      ["Garlic", 500, "g", 120, "refrigerator"], ["Pita Bread", 40, "pcs", 12, "dry storage"],
+      ["Sea Salt", 500, "g", 100, "dry storage"], ["Feta Cheese", 2500, "g", 600, "refrigerator"],
+      ["Greek Yogurt", 2200, "g", 500, "refrigerator"], ["Chili Flakes", 120, "g", 30, "dry storage"],
+      ["Cucumber", 1800, "g", 400, "refrigerator"], ["Dill", 200, "g", 50, "refrigerator"],
+      ["Eggplant", 3000, "g", 700, "refrigerator"], ["Parsley", 200, "g", 50, "refrigerator"],
+      ["Zucchini", 2000, "g", 500, "refrigerator"], ["Flour", 2500, "g", 600, "dry storage"],
+      ["Egg", 60, "pcs", 18, "refrigerator"], ["Mint", 150, "g", 40, "refrigerator"],
+      ["Phyllo Dough", 1800, "g", 400, "refrigerator"], ["Spinach", 2000, "g", 500, "refrigerator"],
+      ["Onion", 2500, "g", 600, "refrigerator"], ["Butter", 1200, "g", 300, "refrigerator"],
+      ["Graviera Cheese", 1200, "g", 300, "refrigerator"], ["Tomato", 3000, "g", 700, "refrigerator"],
+      ["Red Onion", 1200, "g", 300, "refrigerator"], ["Kalamata Olives", 1200, "g", 300, "refrigerator"],
+      ["Barley Rusk", 40, "pcs", 10, "dry storage"], ["Mizithra Cheese", 1000, "g", 250, "refrigerator"],
+      ["Chicken Thigh", 2200, "g", 600, "freezer"], ["Chicken Stock", 3000, "ml", 800, "refrigerator"],
+      ["Rice", 2500, "g", 600, "dry storage"], ["Brown Lentils", 2000, "g", 500, "dry storage"],
+      ["Crushed Tomato", 2500, "g", 600, "refrigerator"], ["Carrot", 1500, "g", 400, "refrigerator"],
+      ["Ground Beef", 3500, "g", 800, "freezer"], ["Potato", 3000, "g", 700, "freezer"],
+      ["Bechamel Sauce", 2500, "g", 600, "refrigerator"], ["Kefalotyri", 900, "g", 250, "refrigerator"],
+      ["Pasta Tubes", 2000, "g", 500, "dry storage"], ["Tomato Sauce", 2000, "g", 500, "refrigerator"],
+      ["Cinnamon", 150, "g", 40, "dry storage"], ["Chicken Breast", 2500, "g", 600, "freezer"],
+      ["Pork Shoulder", 2500, "g", 600, "freezer"], ["Tzatziki Sauce", 1800, "g", 400, "refrigerator"],
+      ["Breadcrumbs", 1200, "g", 300, "dry storage"], ["Sea Bream Fillet", 2200, "g", 600, "freezer"],
+      ["Capers", 500, "g", 120, "dry storage"], ["Shrimp", 2200, "g", 600, "freezer"],
+      ["Orzo Pasta", 2000, "g", 500, "dry storage"], ["Walnuts", 1500, "g", 400, "dry storage"],
+      ["Honey", 1500, "g", 400, "dry storage"]
+    ];
+
+    let menu = [];
+    let stock = [];
+    let orders = [];
+    let draft = [];
+
+    const showBanner = (msg, type = "ok") => {
+      const el = document.getElementById("banner");
+      el.className = `banner ${type}`;
+      el.textContent = msg;
+    };
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    document.getElementById("seed-btn").addEventListener("click", async () => {
+      try {
+        for (const dish of SEED_MENU) {
+          await setDoc(doc(db, "menuItems", dish.id), dish, { merge: true });
+        }
+        for (const [name, quantity, unit, minLevel, storageArea] of SEED_STOCK) {
+          const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+          await setDoc(doc(db, "stock", id), { name, quantity, unit, minLevel, storageArea }, { merge: true });
+        }
+        showBanner("Seeded 20 Greek menu items and stock ingredients into Firestore.");
+      } catch (e) {
+        showBanner("Seed error: " + e.message, "err");
+      }
+    });
+
+    onSnapshot(collection(db, "menuItems"), snap => {
+      menu = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => a.name.localeCompare(b.name));
+      renderMenu();
+      renderOrderSelect();
+      renderReport();
+    });
+
+    onSnapshot(collection(db, "stock"), snap => {
+      stock = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => a.name.localeCompare(b.name));
+      renderStock();
+      renderReport();
+    });
+
+    onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc")), snap => {
+      orders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderKitchen();
+      renderReport();
+    });
+
+    function renderMenu() {
+      document.getElementById("menu-grid").innerHTML = menu.map(d => `
+        <div class="card">
+          <img src="${d.photoPath}" alt="${d.name}" onerror="this.style.display='none'" />
+          <div class="card-body">
+            <div class="meta"><span class="badge">${d.category}</span><strong>€${Number(d.price).toFixed(2)}</strong></div>
+            <strong>${d.name}</strong>
+            <div style="font-size:13px;">${d.description}</div>
+            <div class="meta"><span>Prep: ${d.prepTime} min</span><span>${d.photoPath}</span></div>
+            <div class="recipe">Recipe: ${(d.recipe || []).map(r => `${r.ingredient} (${r.amount})`).join(", ")}</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderOrderSelect() {
+      document.getElementById("order-dish").innerHTML = menu.map(d => `<option value="${d.id}">${d.name} (€${Number(d.price).toFixed(2)})</option>`).join("");
+    }
+
+    document.getElementById("add-item-btn").addEventListener("click", () => {
+      const dishId = document.getElementById("order-dish").value;
+      const qty = Math.max(1, Number(document.getElementById("order-qty").value || 1));
+      const dish = menu.find(m => m.id === dishId);
+      if (!dish) return;
+      const existing = draft.find(x => x.dishId === dishId);
+      if (existing) existing.qty += qty;
+      else draft.push({ dishId, name: dish.name, price: Number(dish.price), qty, recipe: dish.recipe || [] });
+      renderDraft();
+    });
+
+    function renderDraft() {
+      const tbody = document.getElementById("order-draft");
+      tbody.innerHTML = draft.map((x, i) => `
+        <tr><td>${x.name}</td><td>${x.qty}</td><td>€${(x.price * x.qty).toFixed(2)}</td><td><button onclick="window.removeDraft(${i})">×</button></td></tr>
+      `).join("");
+      const total = draft.reduce((s, x) => s + x.price * x.qty, 0);
+      document.getElementById("order-total").textContent = total.toFixed(2);
+    }
+    window.removeDraft = i => { draft.splice(i, 1); renderDraft(); };
+
+    document.getElementById("submit-order-btn").addEventListener("click", async () => {
+      if (!draft.length) return showBanner("Add at least one dish first.", "err");
+      await addDoc(collection(db, "orders"), {
+        items: draft,
+        status: "New",
+        stockDeducted: false,
+        createdAt: new Date().toISOString(),
+        completedAt: null
+      });
+      draft = [];
+      renderDraft();
+      showBanner("Order sent to Kitchen.");
+    });
+
+    function renderKitchen() {
+      document.getElementById("kitchen-list").innerHTML = orders.map(o => `
+        <div class="card" style="padding:14px;">
+          <div class="meta"><span class="badge">${o.status}</span><span>#${o.id.slice(0,6)}</span></div>
+          <ul style="padding-left:18px; margin:8px 0;">
+            ${(o.items || []).map(i => `<li>${i.name} × ${i.qty}</li>`).join("")}
+          </ul>
+          <div style="font-size:12px; color:var(--muted);">Received: ${o.createdAt || "-"}</div>
+          <div style="font-size:12px; color:var(--muted);">Completed: ${o.completedAt || "-"}</div>
+          <div class="row" style="margin-top:10px;">
+            ${o.status === "New" ? `<button class="primary" onclick="window.startPreparing('${o.id}')">Start Preparing</button>` : ""}
+            ${o.status === "Preparing" ? `<button class="olive" onclick="window.markReady('${o.id}')">Mark Ready</button>` : ""}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.startPreparing = async (orderId) => {
+      try {
+        await runTransaction(db, async (tx) => {
+          const orderRef = doc(db, "orders", orderId);
+          const orderSnap = await tx.get(orderRef);
+          if (!orderSnap.exists()) throw new Error("Order not found.");
+          const order = orderSnap.data();
+          if (order.status !== "New" || order.stockDeducted) return;
+
+          const needed = new Map();
+          for (const item of (order.items || [])) {
+            const dish = menu.find(m => m.id === item.dishId);
+            const recipe = dish?.recipe || item.recipe || [];
+            for (const r of recipe) {
+              const id = r.ingredient.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+              needed.set(id, (needed.get(id) || 0) + Number(r.amount) * Number(item.qty));
+            }
+          }
+
+          const stockDocs = new Map();
+          for (const [id, reqAmt] of needed.entries()) {
+            const sRef = doc(db, "stock", id);
+            const sSnap = await tx.get(sRef);
+            if (!sSnap.exists()) throw new Error(`Missing stock item: ${id}`);
+            const current = Number(sSnap.data().quantity);
+            if (current < reqAmt) throw new Error(`Not enough ${sSnap.data().name}: need ${reqAmt}, have ${current}`);
+            stockDocs.set(id, { ref: sRef, data: sSnap.data(), reqAmt });
+          }
+
+          for (const [id, entry] of stockDocs.entries()) {
+            const nextQty = Number((entry.data.quantity - entry.reqAmt).toFixed(2));
+            tx.update(entry.ref, { quantity: nextQty });
+            const movRef = doc(collection(db, "stockMovements"));
+            tx.set(movRef, {
+              ingredient: entry.data.name,
+              change: -entry.reqAmt,
+              reason: `order:${orderId}`,
+              createdAt: new Date().toISOString()
+            });
+          }
+
+          tx.update(orderRef, { status: "Preparing", stockDeducted: true });
+        });
+        showBanner("Order moved to Preparing and stock deducted once.");
+      } catch (e) {
+        showBanner(e.message, "err");
+      }
+    };
+
+    window.markReady = async (orderId) => {
+      await updateDoc(doc(db, "orders", orderId), {
+        status: "Ready",
+        completedAt: new Date().toISOString()
+      });
+      showBanner("Order marked Ready.");
+    };
+
+    function renderStock() {
+      const filter = document.getElementById("storage-filter").value;
+      document.getElementById("delivery-ingredient").innerHTML = stock.map(s => `<option value="${s.id}">${s.name} (${s.quantity} ${s.unit})</option>`).join("");
+      const low = stock.filter(s => Number(s.quantity) < Number(s.minLevel));
+      const alertEl = document.getElementById("stock-alerts");
+      if (low.length) {
+        alertEl.style.display = "block";
+        alertEl.textContent = "Low-stock alert: " + low.map(s => `${s.name} (${s.quantity}/${s.minLevel} ${s.unit})`).join(", ");
+      } else {
+        alertEl.style.display = "none";
+      }
+      const rows = stock.filter(s => filter === "all" || s.storageArea === filter);
+      document.getElementById("stock-table").innerHTML = rows.map(s => {
+        const isLow = Number(s.quantity) < Number(s.minLevel);
+        return `<tr class="${isLow ? "low" : ""}"><td>${s.name}</td><td>${s.quantity}</td><td>${s.unit}</td><td>${s.minLevel}</td><td>${s.storageArea}</td><td>${isLow ? "LOW" : "OK"}</td></tr>`;
+      }).join("");
+    }
+
+    document.getElementById("storage-filter").addEventListener("change", renderStock);
+
+    document.getElementById("delivery-btn").addEventListener("click", async () => {
+      const id = document.getElementById("delivery-ingredient").value;
+      const addQty = Number(document.getElementById("delivery-qty").value);
+      if (!id || !addQty || addQty <= 0) return showBanner("Enter a positive delivery amount.", "err");
+      await runTransaction(db, async (tx) => {
+        const ref = doc(db, "stock", id);
+        const snap = await tx.get(ref);
+        const nextQty = Number((Number(snap.data().quantity) + addQty).toFixed(2));
+        tx.update(ref, { quantity: nextQty });
+        tx.set(doc(collection(db, "stockMovements")), {
+          ingredient: snap.data().name,
+          change: addQty,
+          reason: "delivery",
+          createdAt: new Date().toISOString()
+        });
+      });
+      document.getElementById("delivery-qty").value = "";
+      showBanner("Delivery recorded.");
+    });
+
+    function renderReport() {
+      const completed = orders.filter(o => o.status === "Ready");
+      document.getElementById("kpi-completed").textContent = completed.length;
+      const low = stock.filter(s => Number(s.quantity) < Number(s.minLevel));
+      document.getElementById("kpi-low").textContent = low.length;
+      document.getElementById("low-stock-list").innerHTML = low.map(s => `<li>${s.name}: ${s.quantity} / ${s.minLevel} ${s.unit}</li>`).join("") || "<li>None</li>";
+
+      const counts = new Map();
+      for (const o of completed) {
+        for (const i of (o.items || [])) counts.set(i.name, (counts.get(i.name) || 0) + Number(i.qty));
+      }
+      const top = [...counts.entries()].sort((a,b) => b[1] - a[1]).slice(0, 5);
+      document.getElementById("top-dishes").innerHTML = top.map(([name, qty]) => `<li>${name} — ${qty}</li>`).join("") || "<li>No completed orders yet</li>";
+    }
+  </script>
+</body>
+</html>
